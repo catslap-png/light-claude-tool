@@ -1,5 +1,5 @@
 [tool]
-id = "com.personal.askclaude"
+id = "io.github.catslap_png.askclaude"
 label = "Claude"
 versionCode = 1
 versionName = "1.0.0"
