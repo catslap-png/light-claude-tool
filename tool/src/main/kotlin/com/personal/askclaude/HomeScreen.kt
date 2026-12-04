@@ -112,7 +112,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
     override fun createViewModel() = HomeViewModel(Settings(lightContext.dataStore))
 
     private fun openAsk() {
-        editText(title = "Ask Claude", text = "", submitLabel = "ASK") { result ->
+        editText(title = "Ask", text = "", submitLabel = "ASK") { result ->
             if (result is LightTextEditResult.Submitted) viewModel.ask(result.text)
         }
     }
@@ -141,7 +141,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     .fillMaxSize()
                     .background(LightThemeTokens.colors.background),
             ) {
-                LightTopBar(center = LightTopBarCenter.Text("Claude"))
+                LightTopBar(center = LightTopBarCenter.Text("Ask"))
 
                 LightScrollView(
                     modifier = Modifier

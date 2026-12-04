@@ -1,6 +1,6 @@
 [tool]
 id = "io.github.catslap_png.askclaude"
-label = "Claude"
+label = "Ask"
 versionCode = 1
 versionName = "1.0.0"
 permissions = ["android.permission.INTERNET"]

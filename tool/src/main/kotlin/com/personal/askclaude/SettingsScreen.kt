@@ -159,11 +159,22 @@ class SettingsScreen(sealedActivity: SealedLightActivity) :
                         value = status ?: "Check that the laptop answers",
                         onClick = viewModel::testConnection,
                     )
+                    LightText(
+                        text = PRIVACY_NOTICE,
+                        variant = LightTextVariant.Detail,
+                        lighten = true,
+                        modifier = Modifier.padding(vertical = 1f.gridUnitsAsDp()),
+                    )
                 }
             }
         }
     }
 }
+
+private const val PRIVACY_NOTICE =
+    "Privacy: your questions are sent only to the relay on your own laptop, which passes " +
+        "them to Anthropic's Claude using your own Claude account. Answers and your last 20 " +
+        "exchanges are kept on this phone. Nothing else is collected, tracked or shared."
 
 @Composable
 private fun SettingRow(label: String, value: String, onClick: () -> Unit) {
