@@ -30,6 +30,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 HOME_DIR = Path.home() / ".claude-relay"
 KEY_FILE = HOME_DIR / "key"
@@ -86,6 +87,10 @@ def ask_claude(claude_path: str, question: str, session_id: "str | None") -> dic
         "--output-format", "json",
         "--tools", CLAUDE_TOOLS,
         "--allowedTools", CLAUDE_TOOLS,
+        # No MCP servers or claude.ai connectors (Gmail, Drive, ...): load only
+        # the empty list below and ignore every other MCP config on the laptop.
+        "--strict-mcp-config",
+        "--mcp-config", '{"mcpServers": {}}',
         "--append-system-prompt", PHONE_PROMPT,
     ]
     if session_id:
@@ -94,6 +99,8 @@ def ask_claude(claude_path: str, question: str, session_id: "str | None") -> dic
     env = dict(os.environ)
     # If an API key is set, Claude Code bills the API instead of your plan.
     env.pop("ANTHROPIC_API_KEY", None)
+    # Don't load the connectors from your claude.ai account (Gmail etc.).
+    env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"
 
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     try:
@@ -143,6 +150,15 @@ class RelayHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _route(self) -> str:
+        """Which endpoint was asked for, ignoring any extra path in front of it,
+        a trailing slash or a query string (e.g. /relay/health/ -> health)."""
+        path = urlsplit(self.path).path.rstrip("/")
+        for name in ("health", "ask"):
+            if path == "/" + name or path.endswith("/" + name):
+                return name
+        return ""
+
     def _authorized(self) -> bool:
         now = time.time()
         if now < _failed_auth["until"]:
@@ -160,14 +176,16 @@ class RelayHandler(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self):
-        if self.path != "/health":
+        if self._route() != "health":
+            log(f"404 for GET {urlsplit(self.path).path!r}")
             return self._send(404, {"error": "Not found"})
         if not self._authorized():
             return self._send(401, {"error": "Wrong key"})
         self._send(200, {"ok": True})
 
     def do_POST(self):
-        if self.path != "/ask":
+        if self._route() != "ask":
+            log(f"404 for POST {urlsplit(self.path).path!r}")
             return self._send(404, {"error": "Not found"})
         if not self._authorized():
             return self._send(401, {"error": "Wrong key"})
