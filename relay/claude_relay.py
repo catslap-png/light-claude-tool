@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""
+Claude relay for the Light Phone "Claude" Tool.
+
+Runs on your laptop. Listens on 127.0.0.1 (Tailscale Funnel exposes it over
+HTTPS), checks the secret key, passes each question to Claude Code
+(`claude -p`) and sends the answer back to the phone.
+
+Uses only the Python standard library. Questions run on your Claude Pro/Max
+plan through Claude Code; no API key needed.
+
+Usage:
+    python3 claude_relay.py            # start the relay
+    python3 claude_relay.py --show-key # print the secret key for the phone
+    python3 claude_relay.py --new-key  # replace the key (old one stops working)
+"""
+
+from __future__ import annotations
+
+import argparse
+import hmac
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HOME_DIR = Path.home() / ".claude-relay"
+KEY_FILE = HOME_DIR / "key"
+WORK_DIR = HOME_DIR / "work"  # empty folder Claude Code runs in
+
+DEFAULT_PORT = 8787
+MAX_BODY_BYTES = 16 * 1024
+CLAUDE_TIMEOUT_SECONDS = 170
+SESSION_ID_RE = re.compile(r"^[0-9a-fA-F-]{8,64}$")
+
+PHONE_PROMPT = (
+    "You are answering through a minimalist phone with a small black-and-white "
+    "screen. Reply in plain text only: no markdown, no headings, no tables, no "
+    "bullet symbols, no emoji. Keep answers short and direct, a few sentences "
+    "unless the user asks for more. You can use web search for anything current "
+    "(weather, news, hours, prices)."
+)
+
+# Only web search is available to Claude. No shell, no file access.
+CLAUDE_TOOLS = "WebSearch"
+
+_claude_lock = threading.Lock()  # one question at a time
+_failed_auth = {"count": 0, "until": 0.0}
+
+
+def log(msg: str) -> None:
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), msg, flush=True)
+
+
+def load_or_create_key(force_new: bool = False) -> str:
+    HOME_DIR.mkdir(mode=0o700, exist_ok=True)
+    if KEY_FILE.exists() and not force_new:
+        return KEY_FILE.read_text().strip()
+    key = secrets.token_urlsafe(32)
+    KEY_FILE.write_text(key + "\n")
+    os.chmod(KEY_FILE, 0o600)
+    return key
+
+
+def find_claude() -> str:
+    path = shutil.which("claude")
+    if not path:
+        sys.exit(
+            "Couldn't find the `claude` command. Install Claude Code and run "
+            "`claude` once to sign in with your Claude account."
+        )
+    return path
+
+
+def ask_claude(claude_path: str, question: str, session_id: "str | None") -> dict:
+    cmd = [
+        claude_path,
+        "-p",
+        "--output-format", "json",
+        "--tools", CLAUDE_TOOLS,
+        "--allowedTools", CLAUDE_TOOLS,
+        "--append-system-prompt", PHONE_PROMPT,
+    ]
+    if session_id:
+        cmd += ["--resume", session_id]
+
+    env = dict(os.environ)
+    # If an API key is set, Claude Code bills the API instead of your plan.
+    env.pop("ANTHROPIC_API_KEY", None)
+
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        proc = subprocess.run(
+            cmd,
+            input=question,  # sent on stdin, never parsed as a command-line flag
+            capture_output=True,
+            text=True,
+            timeout=CLAUDE_TIMEOUT_SECONDS,
+            cwd=WORK_DIR,
+            env=env,
+        )
+    except subprocess.TimeoutExpired:
+        return {"error": "Claude took too long. Try a shorter question."}
+
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        log(f"claude exited {proc.returncode}: {proc.stderr.strip()[:300]}")
+        if session_id and "session" in proc.stderr.lower():
+            return {"error": "That conversation expired. Start a new one."}
+        return {"error": "Claude Code didn't answer. Check the laptop."}
+
+    if data.get("is_error"):
+        log(f"claude error: {str(data.get('result'))[:300]}")
+        return {"error": str(data.get("result") or "Claude returned an error.")}
+
+    return {
+        "answer": str(data.get("result", "")).strip(),
+        "session_id": data.get("session_id"),
+    }
+
+
+class RelayHandler(BaseHTTPRequestHandler):
+    server_version = "ClaudeRelay/1.0"
+    key: str = ""
+    claude_path: str = ""
+
+    def log_message(self, fmt, *args):  # keep question text out of logs
+        pass
+
+    def _send(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _authorized(self) -> bool:
+        now = time.time()
+        if now < _failed_auth["until"]:
+            return False
+        header = self.headers.get("Authorization", "")
+        supplied = header[7:] if header.startswith("Bearer ") else ""
+        if supplied and hmac.compare_digest(supplied, self.key):
+            _failed_auth["count"] = 0
+            return True
+        _failed_auth["count"] += 1
+        if _failed_auth["count"] >= 5:  # slow down guessing
+            _failed_auth["until"] = now + 60
+            _failed_auth["count"] = 0
+            log("5 bad keys in a row; refusing requests for 60 seconds")
+        return False
+
+    def do_GET(self):
+        if self.path != "/health":
+            return self._send(404, {"error": "Not found"})
+        if not self._authorized():
+            return self._send(401, {"error": "Wrong key"})
+        self._send(200, {"ok": True})
+
+    def do_POST(self):
+        if self.path != "/ask":
+            return self._send(404, {"error": "Not found"})
+        if not self._authorized():
+            return self._send(401, {"error": "Wrong key"})
+
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        if length <= 0 or length > MAX_BODY_BYTES:
+            return self._send(400, {"error": "Question is empty or too long"})
+
+        try:
+            body = json.loads(self.rfile.read(length))
+            question = str(body.get("question", "")).strip()
+            session_id = body.get("session_id") or None
+        except (json.JSONDecodeError, AttributeError):
+            return self._send(400, {"error": "Bad request"})
+
+        if not question:
+            return self._send(400, {"error": "Question is empty"})
+        if session_id is not None and not SESSION_ID_RE.match(str(session_id)):
+            session_id = None
+
+        if not _claude_lock.acquire(timeout=5):
+            return self._send(429, {"error": "Still answering your last question"})
+        try:
+            log(f"question ({len(question)} chars){' in conversation' if session_id else ''}")
+            result = ask_claude(self.claude_path, question, session_id)
+        finally:
+            _claude_lock.release()
+
+        self._send(502 if "error" in result else 200, result)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Claude relay for the Light Phone")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--show-key", action="store_true", help="print the secret key and exit")
+    parser.add_argument("--new-key", action="store_true", help="make a new secret key and exit")
+    args = parser.parse_args()
+
+    if args.new_key:
+        print(load_or_create_key(force_new=True))
+        return
+    key = load_or_create_key()
+    if args.show_key:
+        print(key)
+        return
+
+    RelayHandler.key = key
+    RelayHandler.claude_path = find_claude()
+
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), RelayHandler)
+    log(f"Claude relay listening on http://127.0.0.1:{args.port}")
+    log("Secret key for the phone: run with --show-key")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        log("stopped")
+
+
+if __name__ == "__main__":
+    main()
