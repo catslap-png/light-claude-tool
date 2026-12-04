@@ -13,13 +13,17 @@ It's built on Light's SDK (https://github.com/lightphone/light-sdk), which is MI
 - **What stays on the phone:** the relay address, your secret key, and your last 20 exchanges, all in the Tool's private storage.
 - **What isn't collected:** there are no analytics, tracking, ads or third-party servers. The developer of this Tool never sees your questions.
 - **No keys in this repo:** no keys or addresses are stored here. You enter them in the Tool's settings.
-- **Limits on Claude:** on the laptop, Claude can use web search only. It can't run commands or read your files.
+- **Limits on Claude:** on the laptop, Claude can use web search only. It can't run commands or read your files. If you turn on ESPN fantasy scores (below), Claude also gets one read-only tool that reads your league's scoreboard; your ESPN login stays in a file on the laptop that Claude can't read, and is only sent to ESPN.
 
 ## Laptop relay
 
 1. Install Claude Code and sign in to your Claude account: run `claude` once.
 2. Run `python3 relay/claude_relay.py`. Run it with `--show-key` to print your secret key.
 3. Run `tailscale funnel --bg 8787` and note the `https://….ts.net` address it gives you.
+
+### Optional: ESPN fantasy football scores
+
+Keep `espn_scores.py` in the same folder as `claude_relay.py`, then run `python3 relay/espn_scores.py --setup` once. It asks for your league ID, and for a private league your `espn_s2` and `SWID` cookies, and saves them to `~/.claude-relay/espn.json` on the laptop. Run `--test` to see what Claude will see, or `--remove` to turn it off. Ask things like "How's my fantasy matchup?"
 
 ## Phone
 

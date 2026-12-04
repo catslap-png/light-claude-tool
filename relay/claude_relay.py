@@ -32,6 +32,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import espn_scores  # optional ESPN fantasy scores (off until you run its setup)
+
 HOME_DIR = Path.home() / ".claude-relay"
 KEY_FILE = HOME_DIR / "key"
 WORK_DIR = HOME_DIR / "work"  # empty folder Claude Code runs in
@@ -51,6 +53,28 @@ PHONE_PROMPT = (
 
 # Only web search is available to Claude. No shell, no file access.
 CLAUDE_TOOLS = "WebSearch"
+
+# Optional: one read-only tool for your ESPN fantasy league. It is only offered
+# after you run `python espn_scores.py --setup`. Claude can call it to read the
+# scoreboard; your ESPN login stays in a file Claude can't read.
+ESPN_TOOL = "mcp__espn__" + espn_scores.TOOL_NAME
+ESPN_PROMPT = (
+    " You can check the user's ESPN fantasy football league (scores, matchups, "
+    "standings) with the get_fantasy_scores tool."
+)
+
+
+def mcp_setup() -> "tuple[str, str, str]":
+    """MCP config, allowed tools and extra prompt for this question."""
+    if not espn_scores.is_configured():
+        return '{"mcpServers": {}}', CLAUDE_TOOLS, ""
+    python = Path(sys.executable)
+    if python.name.lower() == "pythonw.exe":  # windowless Python has no stdio
+        python = python.with_name("python.exe")
+    server = {"command": str(python),
+              "args": [str(Path(espn_scores.__file__).resolve())]}
+    config = json.dumps({"mcpServers": {"espn": server}})
+    return config, CLAUDE_TOOLS + "," + ESPN_TOOL, ESPN_PROMPT
 
 _claude_lock = threading.Lock()  # one question at a time
 _failed_auth = {"count": 0, "until": 0.0}
@@ -81,17 +105,19 @@ def find_claude() -> str:
 
 
 def ask_claude(claude_path: str, question: str, session_id: "str | None") -> dict:
+    mcp_config, allowed, extra_prompt = mcp_setup()
     cmd = [
         claude_path,
         "-p",
         "--output-format", "json",
         "--tools", CLAUDE_TOOLS,
-        "--allowedTools", CLAUDE_TOOLS,
-        # No MCP servers or claude.ai connectors (Gmail, Drive, ...): load only
-        # the empty list below and ignore every other MCP config on the laptop.
+        "--allowedTools", allowed,
+        # No claude.ai connectors (Gmail, Drive, ...) and no MCP servers from
+        # elsewhere on the laptop: load only the list above (empty, or just the
+        # ESPN scores server).
         "--strict-mcp-config",
-        "--mcp-config", '{"mcpServers": {}}',
-        "--append-system-prompt", PHONE_PROMPT,
+        "--mcp-config", mcp_config,
+        "--append-system-prompt", PHONE_PROMPT + extra_prompt,
     ]
     if session_id:
         cmd += ["--resume", session_id]
@@ -241,6 +267,8 @@ def main() -> None:
     server = ThreadingHTTPServer(("127.0.0.1", args.port), RelayHandler)
     log(f"Claude relay listening on http://127.0.0.1:{args.port}")
     log("Secret key for the phone: run with --show-key")
+    log("ESPN fantasy scores: " + ("on" if espn_scores.is_configured() else
+        "off (run espn_scores.py --setup to turn on)"))
     try:
         server.serve_forever()
     except KeyboardInterrupt:
