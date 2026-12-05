@@ -28,3 +28,7 @@ Keep `espn_scores.py` in the same folder as `claude_relay.py`, then run `python3
 ## Phone
 
 Install the Tool. In Ask's settings, enter the relay address and secret key, then tap Test connection.
+
+## Optional: run the relay on a server instead of a laptop
+
+`relay/server/setup.sh` sets up the relay on a fresh Ubuntu server (for example a small DigitalOcean droplet) so it runs all the time and starts on every reboot. Run it as root, then sign in to Tailscale (`tailscale up --hostname=ask-relay`) and Claude (`sudo -iu relay claude`), save your key with `ask-relay-set-key`, and turn on Funnel with `tailscale funnel --bg 8787`. The script stores no keys or addresses; you enter those yourself on the server.
