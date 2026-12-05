@@ -2,7 +2,7 @@
 """
 Claude relay for the Light Phone "Claude" Tool.
 
-Runs on your laptop. Listens on 127.0.0.1 (Tailscale Funnel exposes it over
+Runs on your laptop or your own server. Listens on 127.0.0.1 (Tailscale Funnel exposes it over
 HTTPS), checks the secret key, passes each question to Claude Code
 (`claude -p`) and sends the answer back to the phone.
 
@@ -148,7 +148,7 @@ def ask_claude(claude_path: str, question: str, session_id: "str | None") -> dic
         log(f"claude exited {proc.returncode}: {proc.stderr.strip()[:300]}")
         if session_id and "session" in proc.stderr.lower():
             return {"error": "That conversation expired. Start a new one."}
-        return {"error": "Claude Code didn't answer. Check the laptop."}
+        return {"error": "Claude Code didn't answer. Check the relay computer."}
 
     if data.get("is_error"):
         log(f"claude error: {str(data.get('result'))[:300]}")

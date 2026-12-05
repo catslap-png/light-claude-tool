@@ -5,7 +5,7 @@ ESPN fantasy football scores for the Ask relay.
 Gives Claude exactly one read-only tool, "get_fantasy_scores", which returns
 the scoreboard and standings of ONE ESPN league that you set up here. Claude
 can't change the league, can't make moves, and never sees your ESPN login:
-the cookies stay in a file on this laptop and are only sent to ESPN.
+the cookies stay in a file on this computer and are only sent to ESPN.
 
 Uses only the Python standard library.
 
@@ -72,9 +72,9 @@ def load_config() -> dict:
     try:
         cfg = json.loads(CONFIG_FILE.read_text())
     except (OSError, json.JSONDecodeError):
-        raise ESPNError("ESPN scores aren't set up on the laptop yet.")
+        raise ESPNError("ESPN scores aren't set up on the relay yet.")
     if not str(cfg.get("league_id", "")).isdigit():
-        raise ESPNError("The ESPN setup on the laptop is incomplete. Run the setup again.")
+        raise ESPNError("The ESPN setup on the relay is incomplete. Run the setup again.")
     return cfg
 
 
@@ -112,13 +112,13 @@ def fetch_league(cfg: dict) -> dict:
         if e.code in (401, 403):
             raise ESPNAccessDenied(
                 "ESPN refused access. The league is private or the saved ESPN "
-                "login expired. Run the ESPN setup on the laptop again."
+                "login expired. Run the ESPN setup on the relay again."
             )
         if e.code == 404:
             raise ESPNError("ESPN couldn't find that league and season.")
         raise ESPNError(f"ESPN returned an error ({e.code}). Try again later.")
     except (urllib.error.URLError, TimeoutError, OSError):
-        raise ESPNError("Couldn't reach ESPN from the laptop. Try again later.")
+        raise ESPNError("Couldn't reach ESPN from the relay. Try again later.")
     except (json.JSONDecodeError, UnicodeDecodeError):
         raise ESPNError("ESPN sent back something unexpected. Try again later.")
 
@@ -290,7 +290,7 @@ def clean_cookie(value: str) -> str:
 
 
 def setup() -> None:
-    print("ESPN fantasy setup. Nothing you type here leaves this laptop except to ESPN.\n")
+    print("ESPN fantasy setup. Nothing you type here leaves this computer except to ESPN.\n")
     print("Your league ID is the number after leagueId= in your league's web address,")
     print("for example fantasy.espn.com/football/league?leagueId=12345678\n")
     league = ask("League ID: ").replace(",", "")
@@ -306,8 +306,8 @@ def setup() -> None:
         data = fetch_league(cfg)
         print("The league is public, so no ESPN login is needed.")
     except ESPNAccessDenied:
-        print("\nThe league is private, so the laptop needs your ESPN login cookies.")
-        print("In Chrome or Edge on this laptop, while signed in to ESPN:")
+        print("\nThe league is private, so the relay needs your ESPN login cookies.")
+        print("In Chrome or Edge on your computer, while signed in to ESPN:")
         print("  1. Open fantasy.espn.com and press F12.")
         print("  2. Click Application (it may be under >>), then Cookies, then https://fantasy.espn.com")
         print("  3. Copy the Value of espn_s2 and of SWID.\n")
