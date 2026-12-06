@@ -42,10 +42,10 @@ Tips from a real setup on a DigitalOcean droplet:
 - Check the relay with `systemctl status ask-relay` (press q or Ctrl+C to leave) and its log with `journalctl -u ask-relay -n 30`.
 - To update the relay later: `sudo -u relay git -C /home/relay/light-claude-tool pull`, then `systemctl restart ask-relay`.
 
-## Optional: a page to check first for swim questions
+## Optional: swim team notes
 
-Ask can search the web and read web pages. You can also give it one page to open first for swim questions (a team page, for example). The link is saved only on the relay computer, not in this code:
+Ask can't open web pages, but you can give it ONE page of swim team notes to read (for example a Google Doc with your team's schedule and best times). The relay adds a read-only tool, `get_swim_notes`, that reads only that page. The link is saved only on the relay computer, not in this code:
 
     sudo -u relay python3 /home/relay/light-claude-tool/relay/claude_relay.py --swim-link https://…
 
-Use `--swim-link off` to remove it. The page has to work without JavaScript: claude.ai artifact pages don't (they come back empty), but a Google Doc shared as "Anyone with the link" does. For a Google Doc, paste its normal link and the relay reads its plain-text version.
+Use `--swim-link off` to remove it, and `python3 swim_notes.py --test` (or `--test Name`) to check it. For a Google Doc, paste its normal link and share the Doc as "Anyone with the link" (Viewer); the relay reads its plain-text version. claude.ai artifact pages don't work (they need a browser). To let Ask find best times, put a line "Best times by swimmer" after the team info, then start each swimmer's part with a line "Swimmer: Name".
