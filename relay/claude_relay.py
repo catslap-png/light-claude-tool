@@ -94,8 +94,10 @@ def swim_prompt() -> str:
     return (
         " For questions about swimming, swim meets, swim practice or the user's "
         f"swim team, first open this page and answer from it: {fetchable(link)} . "
-        "If it doesn't load or doesn't have the answer, say so in a few words, "
-        "then use web search."
+        "If the page shows a last-updated date, mention that date in a few "
+        "words so the user knows how current the answer is. If it doesn't "
+        "load or doesn't have the answer, say so in a few words, then use web "
+        "search."
     )
 
 
