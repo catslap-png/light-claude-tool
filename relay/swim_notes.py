@@ -112,12 +112,13 @@ def split_notes(text: str) -> "tuple[str, dict]":
     team, blocks, current = [], {}, None
     in_best = False
     for line in lines:
-        low = line.strip().lower()
+        # Ignore list bullets and heading marks a text export may add.
+        low = re.sub(r"^[\s*#•\\-]+", "", line).strip().lower()
         if low.startswith(BEST_MARK):
             in_best = True
             continue
         if in_best and low.startswith(SWIMMER_PREFIX):
-            current = line.strip()[len(SWIMMER_PREFIX):].strip()
+            current = line[line.lower().index(SWIMMER_PREFIX) + len(SWIMMER_PREFIX):].strip()
             blocks[current] = []
             continue
         if in_best and current:
