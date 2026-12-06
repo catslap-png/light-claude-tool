@@ -41,3 +41,11 @@ Tips from a real setup on a DigitalOcean droplet:
 - Don't run two relays behind the same Funnel address at once. A new server gets its own Tailscale name, so it's safe to keep the old relay running until the new one passes Test connection.
 - Check the relay with `systemctl status ask-relay` (press q or Ctrl+C to leave) and its log with `journalctl -u ask-relay -n 30`.
 - To update the relay later: `sudo -u relay git -C /home/relay/light-claude-tool pull`, then `systemctl restart ask-relay`.
+
+## Optional: a page to check first for swim questions
+
+Ask can search the web and read web pages. You can also give it one page to open first for swim questions (a team page, for example). The link is saved only on the relay computer, not in this code:
+
+    sudo -u relay python3 /home/relay/light-claude-tool/relay/claude_relay.py --swim-link https://…
+
+Use `--swim-link off` to remove it. The page has to work without JavaScript: claude.ai artifact pages don't (they come back empty), but a Google Doc shared as "Anyone with the link" does. For a Google Doc, paste its normal link and the relay reads its plain-text version.
