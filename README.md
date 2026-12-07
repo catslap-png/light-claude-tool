@@ -56,6 +56,8 @@ Ask can answer questions like "what's on Saturday?" from ONE Google Calendar. Th
 
 In Google Calendar on a computer: Settings (gear) > Settings > pick the calendar under "Settings for my calendars" > Integrate calendar > copy "Secret address in iCal format". That address works like a password, so it's saved only on the relay computer, never in this code or the relay's log:
 
-    sudo -u relay python3 /home/relay/light-claude-tool/relay/claude_relay.py --calendar-link 'https://calendar.google.com/calendar/ical/…/basic.ics'
+    sudo -u relay python3 /home/relay/light-claude-tool/relay/claude_relay.py --calendar-link
+
+It asks you to paste the address and doesn't show it on screen or keep it in your command history.
 
 Check it with `sudo -u relay python3 /home/relay/light-claude-tool/relay/family_calendar.py --test` (or `--test saturday`, `--test "next week"`, `--test --search dentist`). Use `--calendar-link off` to remove it. If the address ever leaks, click Reset next to it in Google Calendar and save the new one. Times are shown in the calendar's own time zone.

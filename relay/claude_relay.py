@@ -297,14 +297,20 @@ def main() -> None:
     parser.add_argument("--swim-link", metavar="URL",
                         help="save the page to check first for swim questions "
                              "(use 'off' to remove it) and exit")
-    parser.add_argument("--calendar-link", metavar="URL",
+    parser.add_argument("--calendar-link", metavar="URL", nargs="?", const="ask",
                         help="save the family calendar's secret iCal address "
-                             "(use 'off' to remove it) and exit")
+                             "(leave URL out to paste it hidden; 'off' removes "
+                             "it) and exit")
     args = parser.parse_args()
 
     if args.calendar_link:
         HOME_DIR.mkdir(mode=0o700, exist_ok=True)
-        link = family_calendar.clean_link(args.calendar_link)
+        link = args.calendar_link
+        if link == "ask":
+            import getpass
+            link = getpass.getpass("Paste the calendar's secret address, then "
+                                   "press Enter (it won't show): ")
+        link = family_calendar.clean_link(link)
         if link.lower() == "off":
             family_calendar.LINK_FILE.unlink(missing_ok=True)
             print("Calendar link removed. Ask no longer reads the calendar.")
