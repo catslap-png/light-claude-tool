@@ -34,6 +34,7 @@ from urllib.parse import urlsplit
 
 import espn_scores  # optional ESPN fantasy scores (off until you run its setup)
 import swim_notes  # optional swim team notes (off until you save a swim link)
+import family_calendar  # optional read-only family calendar (off until you save its link)
 
 HOME_DIR = Path.home() / ".claude-relay"
 KEY_FILE = HOME_DIR / "key"
@@ -77,6 +78,19 @@ SWIM_PROMPT = (
     "search."
 )
 
+# Optional: ONE family calendar, read-only (see family_calendar.py). Claude
+# gets a tool that reads only that calendar; it can't add or change events.
+CALENDAR_TOOL = "mcp__calendar__" + family_calendar.TOOL_NAME
+CALENDAR_PROMPT = (
+    " For questions about the family's plans, schedule, appointments, events "
+    "or what's on a given day, use the get_family_calendar tool. Its dates and "
+    "times are in the family's time zone, and its 'Now' line is the real "
+    "current date and time: trust it over any other idea of today's date. Use "
+    "words like today, tomorrow, saturday or next week for its start. The "
+    "calendar is read-only here: you can't add, move or delete events. If "
+    "asked to, say so in one short sentence."
+)
+
 
 def python_cmd() -> str:
     python = Path(sys.executable)
@@ -98,6 +112,11 @@ def mcp_setup() -> "tuple[str, str, str]":
                            "args": [str(Path(swim_notes.__file__).resolve())]}
         allowed.append(SWIM_TOOL)
         prompt += SWIM_PROMPT
+    if family_calendar.is_configured():
+        servers["calendar"] = {"command": python_cmd(),
+                               "args": [str(Path(family_calendar.__file__).resolve())]}
+        allowed.append(CALENDAR_TOOL)
+        prompt += CALENDAR_PROMPT
     return json.dumps({"mcpServers": servers}), ",".join(allowed), prompt
 
 _claude_lock = threading.Lock()  # one question at a time
@@ -278,7 +297,26 @@ def main() -> None:
     parser.add_argument("--swim-link", metavar="URL",
                         help="save the page to check first for swim questions "
                              "(use 'off' to remove it) and exit")
+    parser.add_argument("--calendar-link", metavar="URL",
+                        help="save the family calendar's secret iCal address "
+                             "(use 'off' to remove it) and exit")
     args = parser.parse_args()
+
+    if args.calendar_link:
+        HOME_DIR.mkdir(mode=0o700, exist_ok=True)
+        link = family_calendar.clean_link(args.calendar_link)
+        if link.lower() == "off":
+            family_calendar.LINK_FILE.unlink(missing_ok=True)
+            print("Calendar link removed. Ask no longer reads the calendar.")
+        elif not link.startswith("https://"):
+            sys.exit("The link must start with https://  Nothing saved.")
+        else:
+            family_calendar.LINK_FILE.touch(mode=0o600, exist_ok=True)
+            os.chmod(family_calendar.LINK_FILE, 0o600)
+            family_calendar.LINK_FILE.write_text(link + "\n")
+            print("Calendar link saved. Ask uses it from the next question.\n"
+                  "Check it with: python3 family_calendar.py --test")
+        return
 
     if args.swim_link:
         HOME_DIR.mkdir(mode=0o700, exist_ok=True)
@@ -311,6 +349,8 @@ def main() -> None:
         "off (run espn_scores.py --setup to turn on)"))
     log("Swim notes: " + ("on" if swim_notes.is_configured() else
         "off (run with --swim-link URL to turn on)"))
+    log("Family calendar: " + ("on" if family_calendar.is_configured() else
+        "off (run with --calendar-link URL to turn on)"))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

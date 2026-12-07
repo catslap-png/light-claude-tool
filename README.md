@@ -49,3 +49,13 @@ Ask can't open web pages, but you can give it ONE page of swim team notes to rea
     sudo -u relay python3 /home/relay/light-claude-tool/relay/claude_relay.py --swim-link https://…
 
 Use `--swim-link off` to remove it, and `python3 swim_notes.py --test` (or `--test Name`) to check it. For a Google Doc, paste its normal link and share the Doc as "Anyone with the link" (Viewer); the relay reads its plain-text version. claude.ai artifact pages don't work (they need a browser). To let Ask find best times, put a line "Best times by swimmer" after the team info, then start each swimmer's part with a line "Swimmer: Name".
+
+## Optional: family calendar (read-only)
+
+Ask can answer questions like "what's on Saturday?" from ONE Google Calendar. The relay adds a read-only tool, `get_family_calendar`, that reads only that calendar through its private iCal address. It can't add, move or delete events, and it can't see your other calendars.
+
+In Google Calendar on a computer: Settings (gear) > Settings > pick the calendar under "Settings for my calendars" > Integrate calendar > copy "Secret address in iCal format". That address works like a password, so it's saved only on the relay computer, never in this code or the relay's log:
+
+    sudo -u relay python3 /home/relay/light-claude-tool/relay/claude_relay.py --calendar-link 'https://calendar.google.com/calendar/ical/…/basic.ics'
+
+Check it with `sudo -u relay python3 /home/relay/light-claude-tool/relay/family_calendar.py --test` (or `--test saturday`, `--test "next week"`, `--test --search dentist`). Use `--calendar-link off` to remove it. If the address ever leaks, click Reset next to it in Google Calendar and save the new one. Times are shown in the calendar's own time zone.
