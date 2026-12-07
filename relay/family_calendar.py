@@ -89,10 +89,32 @@ class CalendarError(Exception):
 # ---------------------------------------------------------------- saved link
 
 def clean_link(link: str) -> str:
-    link = link.strip()
+    # Drop paste markers some consoles add, and any spaces or line breaks.
+    link = re.sub(r"\x1b\[20[01]~", "", link)
+    link = re.sub(r"\s+", "", link).strip("'\"")
     if link.lower().startswith("webcal://"):
         link = "https://" + link[len("webcal://"):]
     return link
+
+
+def link_problem(link: str) -> str:
+    """Say what's wrong with an address, without repeating it."""
+    if not link:
+        return "Nothing was pasted."
+    if not link.startswith("https://"):
+        return f"It starts with {link[:12]!r} instead of https://"
+    if "calendar.google.com" not in link:
+        return ""  # not Google: can't check its shape
+    if "/ical/" not in link:
+        return ("That's a Google Calendar address, but not the iCal one. Copy "
+                "'Secret address in iCal format' (it ends in basic.ics).")
+    if not link.endswith(".ics"):
+        return (f"It doesn't end in basic.ics, so part of it may be missing "
+                f"({len(link)} characters were pasted).")
+    if "/public/" in link:
+        return ("That's the PUBLIC address, which only works if the calendar is "
+                "public. Copy 'Secret address in iCal format' instead.")
+    return ""
 
 
 def saved_link() -> str:
@@ -119,17 +141,25 @@ def load_text() -> str:
             raw = resp.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
         if e.code in (401, 403, 404):
-            raise CalendarError("The calendar address isn't working. It may have "
-                                "been reset in Google Calendar; save the new one.")
-        raise CalendarError("Couldn't load the family calendar right now.")
-    except Exception:
-        raise CalendarError("Couldn't load the family calendar right now.")
+            hint = link_problem(link) or (
+                "Check that you copied 'Secret address in iCal format', that "
+                "it wasn't reset, and that you own the calendar.")
+            raise CalendarError(f"Google said no (error {e.code}). {hint}")
+        raise CalendarError(f"Google gave error {e.code}. Try again in a few minutes.")
+    except urllib.error.URLError as e:
+        raise CalendarError("Couldn't reach Google from the relay "
+                            f"({type(e.reason).__name__}: {str(e.reason)[:80]}).")
+    except Exception as e:
+        raise CalendarError(f"Couldn't load the family calendar ({type(e).__name__}).")
     if len(raw) > MAX_BYTES:
         raise CalendarError("The family calendar is too large to read.")
     text = raw.decode("utf-8", "replace").lstrip("﻿")
     if "BEGIN:VCALENDAR" not in text[:2000]:
-        raise CalendarError("The saved address didn't return a calendar. Use the "
-                            "'Secret address in iCal format'.")
+        what = "a web page" if "<html" in text[:2000].lower() else "something else"
+        if "accounts.google.com" in text[:5000] or "ServiceLogin" in text[:5000]:
+            what = "a Google sign-in page"
+        hint = link_problem(link) or "Use 'Secret address in iCal format'."
+        raise CalendarError(f"The saved address returned {what}, not a calendar. {hint}")
     _cache.update(at=time.time(), text=text)
     return text
 

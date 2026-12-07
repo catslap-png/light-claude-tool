@@ -314,8 +314,8 @@ def main() -> None:
         if link.lower() == "off":
             family_calendar.LINK_FILE.unlink(missing_ok=True)
             print("Calendar link removed. Ask no longer reads the calendar.")
-        elif not link.startswith("https://"):
-            sys.exit("The link must start with https://  Nothing saved.")
+        elif family_calendar.link_problem(link):
+            sys.exit(family_calendar.link_problem(link) + "  Nothing saved.")
         else:
             family_calendar.LINK_FILE.touch(mode=0o600, exist_ok=True)
             os.chmod(family_calendar.LINK_FILE, 0o600)
