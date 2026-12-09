@@ -103,7 +103,8 @@ function readRows_(sh) {
   var rows = [];
   for (var i = 0; i < values.length; i++) {
     var item = String(values[i][0]).trim();
-    if (item) rows.push({ row: i + 2, item: item, done: isDone_(values[i][1]) });
+    if (item) rows.push({ row: i + 2, item: item, done: isDone_(values[i][1]),
+                          blank: values[i][1] === '' || values[i][1] == null });
   }
   return rows;
 }
@@ -137,6 +138,34 @@ function forms_(s) {
 function sameWord_(a, b) {
   var fa = forms_(a), fb = forms_(b);
   return fa.some(function (x) { return fb.indexOf(x) >= 0; });
+}
+
+/** Give every item a tick box, also ones typed in by hand or added by
+ *  Claude on claude.ai (those arrive without one). */
+function addMissingBoxes_(sh, rows) {
+  rows.forEach(function (r) {
+    if (r.blank) { sh.getRange(r.row, 2).insertCheckboxes(); r.blank = false; }
+  });
+}
+
+/** Runs by itself when someone types in the Sheet: a new item in column A
+ *  gets a tick box in column B. */
+function onEdit(e) {
+  try {
+    var range = e && e.range;
+    if (!range || range.getSheet().getName() !== SHEET_NAME) return;
+    if (range.getColumn() !== 1 || range.getRow() < 2) return;
+    var sh = range.getSheet();
+    for (var i = 0; i < range.getNumRows(); i++) {
+      var r = range.getRow() + i;
+      if (String(sh.getRange(r, 1).getValue()).trim() !== '' &&
+          sh.getRange(r, 2).getValue() === '') {
+        sh.getRange(r, 2).insertCheckboxes();
+      }
+    }
+  } catch (err) {
+    // Never get in the way of typing.
+  }
 }
 
 /** Find the one row a name means: exact, then singular/plural, then a
@@ -202,7 +231,9 @@ function handle_(req) {
       changed.push(name);
     });
     if (newRows.length) {
-      var start = Math.max(sh.getLastRow(), 1) + 1;
+      // Just below the last item, so empty rows with tick boxes don't push
+      // new items far down the sheet.
+      var start = rows.reduce(function (m, r) { return Math.max(m, r.row); }, 1) + 1;
       sh.getRange(start, 1, newRows.length, 2).setValues(newRows);
       sh.getRange(start, 2, newRows.length, 1).insertCheckboxes();
     }
@@ -239,6 +270,7 @@ function handle_(req) {
     return { error: 'Unknown action.' };
   }
   rows = readRows_(sh);
+  addMissingBoxes_(sh, rows);
 
   return {
     changed: changed,
