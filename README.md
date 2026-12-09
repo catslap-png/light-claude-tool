@@ -61,3 +61,18 @@ In Google Calendar on a computer: Settings (gear) > Settings > pick the calendar
 It asks you to paste the address and doesn't show it on screen or keep it in your command history.
 
 Check it with `sudo -u relay python3 /home/relay/light-claude-tool/relay/family_calendar.py --test` (or `--test saturday`, `--test "next week"`, `--test --search dentist`). Use `--calendar-link off` to remove it. If the address ever leaks, click Reset next to it in Google Calendar and save the new one. Times are shown in the calendar's own time zone.
+
+## Optional: shared shopping list
+
+Ask can read and change ONE shopping list kept in a Google Sheet you own, so the same list also works from Google Sheets and from Claude on claude.ai (through its Google Sheets connector). The relay adds four tools: `get_shopping_list`, `add_to_shopping_list`, `check_off_shopping_list` and `remove_from_shopping_list`. This is the only thing Ask can change.
+
+The relay never gets a Google sign-in. Instead, a small Google Apps Script inside that one Sheet ([relay/shopping_list.gs](relay/shopping_list.gs)) answers the relay, and it can only touch that Sheet's "List" tab (column A "Item", column B "Got it" checkboxes). Every request must carry a secret key.
+
+1. In the Sheet: Extensions > Apps Script. Replace the code with `shopping_list.gs`, save, choose `setUpAskKey` and click Run. Allow access when Google asks. The key appears in the Execution log.
+2. Deploy > New deployment > type Web app. Execute as: Me. Who has access: Anyone. Deploy and copy the Web app URL (it ends in `/exec`).
+3. On the relay computer, save both (they don't show on screen or in your command history), then restart:
+
+       sudo -u relay python3 /home/relay/light-claude-tool/relay/claude_relay.py --shopping-link
+       systemctl restart ask-relay
+
+Check it with `sudo -u relay python3 /home/relay/light-claude-tool/relay/shopping_list.py --test` (read-only). Use `--shopping-link off` to remove it. If the key ever leaks, run `newAskKey` in Apps Script, then `setUpAskKey` to see the new key, and save it again with `--shopping-link`. If you change the script's code later, use Deploy > Manage deployments > edit (pencil) > Version: New version, so the web address stays the same.
