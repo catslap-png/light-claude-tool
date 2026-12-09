@@ -16,6 +16,11 @@
  */
 
 var SHEET_NAME = 'List';
+
+// Only needed if this script was NOT made from inside the Sheet (Extensions >
+// Apps Script): put the Sheet's ID between the quotes. The ID is the long
+// code in the Sheet's web address, between /d/ and /edit.
+var SHEET_ID = '';
 var MAX_ITEMS = 300;
 var MAX_ITEM_CHARS = 100;
 
@@ -80,7 +85,12 @@ function reply_(obj) {
 }
 
 function sheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID)
+                    : SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    throw new Error('This script is not attached to the Sheet. Put the ' +
+                    "Sheet's ID in SHEET_ID at the top of the script.");
+  }
   var sh = ss.getSheetByName(SHEET_NAME);
   if (!sh) {
     sh = ss.insertSheet(SHEET_NAME, 0);
