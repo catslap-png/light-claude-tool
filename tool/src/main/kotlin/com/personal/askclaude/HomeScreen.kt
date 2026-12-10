@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
-import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
@@ -111,10 +110,13 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
 
     override fun createViewModel() = HomeViewModel(Settings(lightContext.dataStore))
 
+    // Ask's own typing screen, not editText: Light's editor doesn't scroll past about two
+    // lines yet (light-sdk issue #345). See AskEditorScreen.
     private fun openAsk() {
-        editText(title = "Ask", text = "", submitLabel = "ASK") { result ->
-            if (result is LightTextEditResult.Submitted) viewModel.ask(result.text)
-        }
+        navigateTo<String>(
+            screenFactory = { AskEditorScreen(it) },
+            resultCallback = { question -> viewModel.ask(question) },
+        )
     }
 
     private fun openSettings() {
