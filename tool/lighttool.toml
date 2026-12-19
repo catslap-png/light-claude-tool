@@ -1,6 +1,6 @@
 [tool]
 id = "io.github.catslap_png.audiobooks"
-label = "Audiobooks"
+label = "Listen"
 versionCode = 1
 versionName = "1.0.0"
 permissions = ["android.permission.INTERNET"]

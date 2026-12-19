@@ -123,7 +123,7 @@ class LibraryScreen(private val sealedActivity: SealedLightActivity) :
 
         Page {
             LightTopBar(
-                center = LightTopBarCenter.Text("Audiobooks"),
+                center = LightTopBarCenter.Text("Listen"),
                 rightButton = LightBarButton.LightIcon(
                     icon = LightIcons.SETTINGS,
                     onClick = ::openSettings,
