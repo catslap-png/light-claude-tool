@@ -1,4 +1,4 @@
-package com.personal.askclaude
+package com.personal.audiobooks
 
 import com.thelightphone.sdk.EntryPoint
 import com.thelightphone.sdk.LightEntryPoint

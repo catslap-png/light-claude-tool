@@ -1,5 +1,7 @@
 # Ask: a Claude client for the Light Phone III
 
+> **On the `audiobooks` branch, `tool/` is a different tool: "Audiobooks", an audiobook player. See [audiobooks/README.md](audiobooks/README.md).** Ask itself is built from `main`.
+
 "Ask" is a small LightOS Tool for sending questions to Claude, Anthropic's AI assistant, from a Light Phone III. It works through a relay running on your own laptop and uses your own Claude account. It's an independent personal project, not made or endorsed by Anthropic or Light.
 
 It's built on Light's SDK (https://github.com/lightphone/light-sdk), which is MIT licensed. The SDK's original README is in `README-light-sdk.md`.
