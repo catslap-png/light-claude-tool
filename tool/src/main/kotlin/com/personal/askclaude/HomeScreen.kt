@@ -1,5 +1,6 @@
 package com.personal.askclaude
 
+import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,7 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.LightScreen
@@ -30,6 +37,7 @@ import com.thelightphone.sdk.ui.LightThemeTokens
 import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
+import com.thelightphone.sdk.ui.lightClickable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -157,6 +165,7 @@ class HomeScreen(sealedActivity: SealedLightActivity) :
                     }
 
                     turns.forEach { turn -> Exchange(turn.question, turn.answer) }
+                    if (pending == null) turns.lastOrNull()?.let { CopyButton(it.answer) }
 
                     pending?.let { Exchange(it, "Thinking…", answerLighten = true) }
 
@@ -217,5 +226,25 @@ private fun Exchange(question: String, answer: String, answerLighten: Boolean = 
         variant = LightTextVariant.Paragraph,
         lighten = answerLighten,
         modifier = Modifier.padding(bottom = 1f.gridUnitsAsDp()),
+    )
+}
+
+/** Copies the newest answer (e.g. a drafted reply) so it can be pasted into Messages. */
+@Composable
+private fun CopyButton(answer: String) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var copied by remember(answer) { mutableStateOf(false) }
+    LightText(
+        text = if (copied) "COPIED" else "COPY",
+        variant = LightTextVariant.Detail,
+        modifier = Modifier
+            .lightClickable {
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Ask", answer)))
+                    copied = true
+                }
+            }
+            .padding(top = 0.5f.gridUnitsAsDp(), bottom = 1f.gridUnitsAsDp()),
     )
 }
