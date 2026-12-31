@@ -76,3 +76,20 @@ The relay never gets a Google sign-in. Instead, a small Google Apps Script insid
        systemctl restart ask-relay
 
 Check it with `sudo -u relay python3 /home/relay/light-claude-tool/relay/shopping_list.py --test` (read-only). Use `--shopping-link off` to remove it. If the key ever leaks, run `newAskKey` in Apps Script, then `setUpAskKey` to see the new key, and save it again with `--shopping-link`. If you change the script's code later, use Deploy > Manage deployments > edit (pencil) > Version: New version, so the web address stays the same.
+
+## Optional: draft replies to texts
+
+Light doesn't let added Tools read your messages, but you can forward a text to your own Gmail from the phone. With this on, Ask can read those forwarded texts and draft a reply: forward the text, then ask "Draft a reply to Mom, tell her 6 works." Ask answers with only the words to send. It can't send texts or emails; you do that.
+
+The relay adds one read-only tool, `get_forwarded_texts`. It never gets a Google sign-in. A small Google Apps Script in your account ([relay/forwarded_texts.gs](relay/forwarded_texts.gs)) looks only for emails from `no-reply@thelightphone.com` titled "Light - Message from …" from the last 7 days. Texts from 3-6 digit numbers (banks, alerts), texts that look like login codes, and pictures are left out.
+
+Good to know: Google has no permission for "only these emails", so it will say the script can read all your mail. The script's own code is what limits it to forwarded texts; the permission is read-only. The texts Ask reads go to Anthropic like your questions do, and Claude Code keeps its conversation history on the relay computer.
+
+1. At https://script.google.com choose New project. Replace the code with `forwarded_texts.gs`. In Project Settings (gear), tick "Show appsscript.json manifest file in editor", then replace that file's contents with [relay/forwarded_texts.appsscript.json](relay/forwarded_texts.appsscript.json). Save both.
+2. Choose `setUpAskKey` and click Run. Allow access when Google asks. The key appears in the Execution log.
+3. Deploy > New deployment > type Web app. Execute as: Me. Who has access: Anyone. Copy the Web app URL (it ends in `/exec`).
+4. On the relay computer, save both (they don't show on screen):
+
+       sudo -u relay python3 /home/relay/light-claude-tool/relay/claude_relay.py --texts-link
+
+Check it with `sudo -u relay python3 /home/relay/light-claude-tool/relay/forwarded_texts.py --test`, which lists senders and times but not the messages. Use `--texts-link off` to remove it. If the key ever leaks, run `newAskKey`, then `setUpAskKey`, and save the new key.
